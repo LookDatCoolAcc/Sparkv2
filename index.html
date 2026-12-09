@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f25a38">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>html{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}</style>
+<title>Spark</title>
+<meta name="claude:search" content="Spark is a mobile AI chat app that answers with Claude (and falls back to example replies in demo mode). It has a start screen with suggestions, message bubbles, an animated star while it answers, saved conversation history and a language switcher (English by default, plus Spanish, French, Portuguese, German, Chinese, Hindi and Arabic). It looks like ChatGPT or Claude, with a coral four-point star logo.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: columna única de chat a pantalla completa; el historial es un panel lateral que se desliza. */
+:root {
+  --bg: #f5efed;
+  --surface: #ffffff;
+  --surface-2: #f1ecea;
+  --ink: #241a17;
+  --ink-soft: #7b6c67;
+  --line: #e7dfdc;
+  --accent: #f25a38;
+  --accent-ink: #2a110a;
+  --accent-soft: #fde5de;
+  --font-display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  overflow: hidden;
+}
+button, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.app { height: 100%; max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; min-height: 0; }
+
+/* Cabecera */
+.top { display: flex; align-items: center; gap: 8px; padding-block: 10px; flex: none; }
+.icon-btn { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--ink); flex: none; }
+.icon-btn:hover { background: var(--surface-2); }
+.brand { display: flex; align-items: center; gap: 8px; font-family: var(--font-display); font-weight: 700; font-size: 20px; letter-spacing: -0.01em; margin-inline-end: auto; }
+.brand svg { width: 24px; height: 24px; }
+.lang { background: #ffffff; border: 1px solid var(--line); border-radius: 999px; padding: 7px 12px; font-size: 14px; font-weight: 500; max-width: 130px; }
+
+/* Mensajes */
+.feed { flex: 1; min-height: 0; overflow-y: auto; padding-block: 8px 16px; display: flex; flex-direction: column; gap: 14px; scroll-behavior: smooth; }
+.msg { max-width: 86%; padding: 10px 14px; border-radius: 18px; white-space: pre-wrap; overflow-wrap: anywhere; animation: rise .22s ease-out; }
+.msg.user { align-self: flex-end; background: var(--accent); color: var(--accent-ink); border-end-end-radius: 6px; }
+.msg.bot { align-self: flex-start; background: var(--surface); border: 1px solid var(--line); border-end-start-radius: 6px; }
+.bot-row { display: flex; gap: 10px; align-items: flex-start; align-self: flex-start; max-width: 100%; }
+.bot-row .avatar { width: 28px; height: 28px; flex: none; margin-top: 6px; }
+.bot-row .msg { max-width: calc(100% - 38px); }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* Estrella pensando */
+.thinking svg { width: 26px; height: 26px; animation: spin 1.4s ease-in-out infinite; }
+@keyframes spin { 0% { transform: rotate(0) scale(.8); } 50% { transform: rotate(90deg) scale(1.15); } 100% { transform: rotate(180deg) scale(.8); } }
+
+/* Inicio */
+.hello { margin: auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; padding-block: 24px; }
+.hello svg { width: 64px; height: 64px; }
+.hello h1 { font-family: var(--font-display); font-size: clamp(26px, 7vw, 36px); line-height: 1.15; margin: 0; letter-spacing: -0.02em; text-wrap: balance; }
+.hello p { margin: 0; color: var(--ink-soft); max-width: 36ch; text-wrap: balance; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 8px; }
+.chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 9px 16px; font-size: 14px; font-weight: 500; }
+.chip:hover { border-color: var(--accent); background: var(--accent-soft); }
+
+/* Escritura */
+.composer { flex: none; background: #ffffff; border-radius: 22px 22px 0 0; margin-inline: -8px; padding: 12px 12px calc(10px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 -1px 0 var(--line); }
+.box { display: flex; align-items: flex-end; gap: 8px; background: #ffffff; border: 1px solid var(--line); border-radius: 24px; padding: 6px 6px 6px 16px; }
+.box:focus-within { border-color: var(--accent); }
+.box textarea { flex: 1; min-width: 0; resize: none; border: 0; outline: 0; background: transparent; padding: 8px 0; max-height: 140px; line-height: 1.4; }
+.box textarea::placeholder { color: var(--ink-soft); }
+.send { width: 40px; height: 40px; border-radius: 50%; background: var(--accent); color: #ffffff; display: grid; place-items: center; flex: none; }
+.send:disabled { background: var(--accent); color: #ffffff; opacity: .45; cursor: default; }
+.note { text-align: center; font-size: 12px; color: var(--ink-soft); margin: 8px 0 0; }
+
+/* Historial */
+.scrim { position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 20; }
+.drawer { position: fixed; top: 0; bottom: 0; left: 0; width: min(320px, 86vw); background: var(--surface); border-inline-end: 1px solid var(--line); z-index: 30; display: flex; flex-direction: column; padding: calc(12px + env(safe-area-inset-top, 0px)) 12px calc(12px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px)); transform: translateX(-102%); transition: transform .22s ease; }
+[dir="rtl"] .drawer { left: auto; right: 0; transform: translateX(102%); }
+.drawer.open { transform: none; }
+.drawer h2 { font-family: var(--font-display); font-size: 15px; margin: 4px 8px 10px; color: var(--ink-soft); font-weight: 600; }
+.new { display: flex; align-items: center; gap: 8px; background: var(--accent); color: var(--accent-ink); font-weight: 600; border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; }
+.list { overflow-y: auto; display: flex; flex-direction: column; gap: 2px; min-height: 0; }
+.item { display: flex; align-items: center; gap: 4px; border-radius: 10px; }
+.item.active { background: var(--accent-soft); }
+.item:hover { background: var(--surface-2); }
+.item .t { flex: 1; min-width: 0; text-align: start; padding: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+.item .del { width: 34px; height: 34px; border-radius: 8px; color: var(--ink-soft); display: grid; place-items: center; flex: none; }
+.item .del:hover { color: var(--ink); }
+.empty { color: var(--ink-soft); font-size: 14px; padding: 8px; }
+@media (prefers-reduced-motion: reduce) { .msg, .thinking svg { animation: none; } .drawer { transition: none; } .feed { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+
+
+<div class="app">
+  <header class="top">
+    <button class="icon-btn" id="menu">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+    </button>
+    <div class="brand"><span id="brandLogo"></span>Spark</div>
+    <select class="lang" id="lang"></select>
+    <button class="icon-btn" id="newTop">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+  </header>
+
+  <main class="feed" id="feed" aria-live="polite"></main>
+
+  <form class="composer" id="form">
+    <div class="box">
+      <textarea id="input" rows="1"></textarea>
+      <button class="send" id="send" type="submit" disabled>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+      </button>
+    </div>
+    <p class="note" id="note"></p>
+  </form>
+</div>
+
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" aria-hidden="true">
+  <button class="new" id="newSide">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    <span id="newSideLabel"></span>
+  </button>
+  <h2 id="convTitle"></h2>
+  <div class="list" id="list"></div>
+</aside>
+
+<script>
+(function () {
+  var STAR = '<svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#ff6b4a" d="M50 5 Q50 50 95 50 Q50 50 50 95 Q50 50 5 50 Q50 50 50 5Z"/><circle cx="76" cy="24" r="6" fill="#ff6b4a"/></svg>';
+  document.getElementById('brandLogo').innerHTML = STAR;
+
+  /* ---- Idiomas. El inglés es el predeterminado. Para añadir uno nuevo, copia un bloque y tradúcelo. ----
+     sug sigue el orden de INTENTS: idea, explain, write, fact. */
+  var INTENTS = ['idea', 'explain', 'write', 'fact'];
+  var LANGS = {
+    en: { name: 'English', dir: 'ltr',
+      placeholder: 'Message Spark', title: 'How can I help you today?', sub: 'Type anything you need or start with a suggestion.',
+      sug: ['Give me a project idea', 'Explain something simply', 'Help me write a message', 'Tell me a fun fact'],
+      note: "Demo mode: replies are examples and don't use AI yet.", menu: 'Open history', newChat: 'New chat', send: 'Send', del: 'Delete conversation',
+      conv: 'Conversations', empty: 'No conversations yet.', thinking: 'Thinking…', err: "I couldn't reply. Try again.", language: 'Language',
+      r: { hello: "Hi! I'm Spark. I'm in demo mode for now, but you can already try how the chat feels. What would you like to do?",
+        idea: "Here are three ideas:\n\n1. A small-wins journal that shows your progress for the week.\n2. A quick quiz game about your favorite topics.\n3. A map of your neighborhood with your favorite places.\n\nWant to develop one of them?",
+        explain: "Happy to. Tell me the topic and I'll explain it step by step with short examples. Once I'm connected to the real AI, I'll be able to answer about anything.",
+        write: "Sure. Tell me who the message is for, what you want to achieve and the tone (formal, friendly, short), and I'll draft it.",
+        fact: "Here's one: honey almost never spoils. Edible honey has been found in ancient Egyptian tombs.",
+        other: "I hear you. This is an example reply because I'm not connected to an AI yet. Once I am, the real answer will show up here." } },
+    es: { name: 'Español', dir: 'ltr',
+      placeholder: 'Escribe un mensaje', title: '¿En qué te ayudo hoy?', sub: 'Escríbeme lo que necesites o empieza con una sugerencia.',
+      sug: ['Dame una idea para un proyecto', 'Explícame algo en sencillo', 'Ayúdame a escribir un mensaje', 'Cuéntame un dato curioso'],
+      note: 'Modo demo: las respuestas son de ejemplo y aún no usan IA.', menu: 'Abrir historial', newChat: 'Chat nuevo', send: 'Enviar', del: 'Borrar conversación',
+      conv: 'Conversaciones', empty: 'Aún no hay conversaciones.', thinking: 'Pensando…', err: 'No pude responder. Intenta de nuevo.', language: 'Idioma',
+      r: { hello: '¡Hola! Soy Spark. Por ahora estoy en modo demo, pero ya puedes probar cómo se siente el chat. ¿Qué quieres hacer?',
+        idea: 'Aquí van tres ideas:\n\n1. Un diario de logros pequeños que te muestre tu progreso de la semana.\n2. Un juego de preguntas rápidas con tus temas favoritos.\n3. Un mapa de tu barrio con tus lugares preferidos.\n\n¿Quieres que desarrollemos alguna?',
+        explain: 'Con gusto. Dime el tema y lo explico paso a paso, con ejemplos cortos. Cuando me conecten a la IA real podré responder sobre cualquier cosa.',
+        write: 'Claro. Cuéntame para quién es el mensaje, qué quieres lograr y el tono (formal, amistoso, breve), y te armo un borrador.',
+        fact: 'Un dato: la miel casi nunca se echa a perder. Se ha encontrado miel comestible en tumbas del antiguo Egipto.',
+        other: 'Te leo. Esta es una respuesta de ejemplo, porque todavía no estoy conectado a una IA. Cuando lo esté, aquí aparecerá la respuesta real.' } },
+    fr: { name: 'Français', dir: 'ltr',
+      placeholder: 'Écrire à Spark', title: "Comment puis-je t'aider aujourd'hui ?", sub: 'Écris ce dont tu as besoin ou commence par une suggestion.',
+      sug: ["Donne-moi une idée de projet", 'Explique-moi quelque chose simplement', "Aide-moi à écrire un message", 'Raconte-moi une anecdote'],
+      note: "Mode démo : les réponses sont des exemples et n'utilisent pas encore l'IA.", menu: "Ouvrir l'historique", newChat: 'Nouveau chat', send: 'Envoyer', del: 'Supprimer la conversation',
+      conv: 'Conversations', empty: 'Aucune conversation pour le moment.', thinking: 'Réflexion…', err: "Je n'ai pas pu répondre. Réessaie.", language: 'Langue',
+      r: { hello: "Salut ! Je suis Spark. Je suis en mode démo pour l'instant, mais tu peux déjà essayer le chat. Que veux-tu faire ?",
+        idea: "Voici trois idées :\n\n1. Un journal des petites victoires qui montre tes progrès de la semaine.\n2. Un jeu de quiz rapide sur tes sujets préférés.\n3. Une carte de ton quartier avec tes lieux favoris.\n\nTu veux qu'on en développe une ?",
+        explain: "Avec plaisir. Dis-moi le sujet et je l'explique pas à pas, avec de courts exemples. Une fois connecté à la vraie IA, je pourrai répondre sur tout.",
+        write: "Bien sûr. Dis-moi à qui s'adresse le message, ce que tu veux obtenir et le ton (formel, amical, bref), et je te prépare un brouillon.",
+        fact: "Une anecdote : le miel ne se périme presque jamais. On a retrouvé du miel encore comestible dans des tombes de l'Égypte antique.",
+        other: "Je t'écoute. Ceci est une réponse d'exemple, car je ne suis pas encore connecté à une IA. Quand ce sera fait, la vraie réponse apparaîtra ici." } },
+    pt: { name: 'Português', dir: 'ltr',
+      placeholder: 'Escreva uma mensagem', title: 'Como posso ajudar hoje?', sub: 'Escreva o que precisar ou comece com uma sugestão.',
+      sug: ['Me dê uma ideia de projeto', 'Explique algo de forma simples', 'Me ajude a escrever uma mensagem', 'Conte uma curiosidade'],
+      note: 'Modo demo: as respostas são exemplos e ainda não usam IA.', menu: 'Abrir histórico', newChat: 'Novo chat', send: 'Enviar', del: 'Apagar conversa',
+      conv: 'Conversas', empty: 'Ainda não há conversas.', thinking: 'Pensando…', err: 'Não consegui responder. Tente de novo.', language: 'Idioma',
+      r: { hello: 'Olá! Eu sou o Spark. Por enquanto estou em modo demo, mas você já pode testar como é o chat. O que quer fazer?',
+        idea: 'Aqui vão três ideias:\n\n1. Um diário de pequenas conquistas que mostra seu progresso na semana.\n2. Um jogo de perguntas rápidas com seus temas favoritos.\n3. Um mapa do seu bairro com seus lugares preferidos.\n\nQuer desenvolver alguma?',
+        explain: 'Com prazer. Diga o assunto e eu explico passo a passo, com exemplos curtos. Quando eu estiver conectado à IA de verdade, poderei responder sobre qualquer coisa.',
+        write: 'Claro. Conte para quem é a mensagem, o que você quer conseguir e o tom (formal, amigável, curto), e eu preparo um rascunho.',
+        fact: 'Uma curiosidade: o mel quase nunca estraga. Já foi encontrado mel comestível em tumbas do Egito antigo.',
+        other: 'Estou ouvindo. Esta é uma resposta de exemplo, porque ainda não estou conectado a uma IA. Quando estiver, a resposta real aparecerá aqui.' } },
+    de: { name: 'Deutsch', dir: 'ltr',
+      placeholder: 'Nachricht schreiben', title: 'Wie kann ich dir heute helfen?', sub: 'Schreib, was du brauchst, oder starte mit einem Vorschlag.',
+      sug: ['Gib mir eine Projektidee', 'Erkläre mir etwas einfach', 'Hilf mir, eine Nachricht zu schreiben', 'Erzähl mir einen Fun Fact'],
+      note: 'Demo-Modus: Die Antworten sind Beispiele und nutzen noch keine KI.', menu: 'Verlauf öffnen', newChat: 'Neuer Chat', send: 'Senden', del: 'Unterhaltung löschen',
+      conv: 'Unterhaltungen', empty: 'Noch keine Unterhaltungen.', thinking: 'Denke nach…', err: 'Ich konnte nicht antworten. Versuch es nochmal.', language: 'Sprache',
+      r: { hello: 'Hallo! Ich bin Spark. Im Moment bin ich im Demo-Modus, aber du kannst schon ausprobieren, wie sich der Chat anfühlt. Was möchtest du tun?',
+        idea: 'Hier sind drei Ideen:\n\n1. Ein Tagebuch für kleine Erfolge, das deinen Fortschritt der Woche zeigt.\n2. Ein schnelles Quiz zu deinen Lieblingsthemen.\n3. Eine Karte deiner Nachbarschaft mit deinen Lieblingsorten.\n\nSollen wir eine davon ausarbeiten?',
+        explain: 'Gern. Nenn mir das Thema, und ich erkläre es Schritt für Schritt mit kurzen Beispielen. Sobald ich mit der echten KI verbunden bin, kann ich zu allem antworten.',
+        write: 'Klar. Sag mir, für wen die Nachricht ist, was du erreichen willst und welchen Ton (förmlich, freundlich, kurz), und ich schreibe einen Entwurf.',
+        fact: 'Ein Fun Fact: Honig verdirbt fast nie. In altägyptischen Gräbern wurde noch essbarer Honig gefunden.',
+        other: 'Ich höre dir zu. Das ist eine Beispielantwort, weil ich noch nicht mit einer KI verbunden bin. Danach erscheint hier die echte Antwort.' } },
+    zh: { name: '中文', dir: 'ltr',
+      placeholder: '给 Spark 发消息', title: '今天我能帮你什么？', sub: '输入你需要的内容，或从一个建议开始。',
+      sug: ['给我一个项目点子', '简单解释一件事', '帮我写一条消息', '告诉我一个有趣的冷知识'],
+      note: '演示模式：回复仅为示例，暂未使用 AI。', menu: '打开历史记录', newChat: '新对话', send: '发送', del: '删除对话',
+      conv: '对话', empty: '还没有对话。', thinking: '思考中…', err: '我无法回复，请再试一次。', language: '语言',
+      r: { hello: '你好！我是 Spark。目前是演示模式，但你已经可以体验聊天的感觉了。你想做什么？',
+        idea: '这里有三个点子：\n\n1. 一本记录小成就的日记，显示你本周的进步。\n2. 一个关于你喜欢话题的快速问答游戏。\n3. 一张标出你喜欢地点的社区地图。\n\n想深入哪一个？',
+        explain: '没问题。告诉我主题，我会一步一步用简短的例子来解释。等我连接到真正的 AI 后，就能回答任何问题了。',
+        write: '好的。告诉我这条消息是给谁的、想达到什么目的，以及语气（正式、友好、简短），我来帮你起草。',
+        fact: '冷知识：蜂蜜几乎不会变质。人们在古埃及的墓穴中发现过仍可食用的蜂蜜。',
+        other: '我在听。这是一条示例回复，因为我还没有连接到 AI。连接后，真正的回答会显示在这里。' } },
+    hi: { name: 'हिन्दी', dir: 'ltr',
+      placeholder: 'Spark को संदेश लिखें', title: 'आज मैं आपकी कैसे मदद कर सकता हूँ?', sub: 'जो चाहिए लिखें या किसी सुझाव से शुरू करें।',
+      sug: ['मुझे एक प्रोजेक्ट आइडिया दो', 'कुछ आसान भाषा में समझाओ', 'संदेश लिखने में मदद करो', 'कोई मज़ेदार तथ्य बताओ'],
+      note: 'डेमो मोड: जवाब केवल उदाहरण हैं और अभी AI का उपयोग नहीं करते।', menu: 'इतिहास खोलें', newChat: 'नई चैट', send: 'भेजें', del: 'बातचीत हटाएँ',
+      conv: 'बातचीत', empty: 'अभी कोई बातचीत नहीं है।', thinking: 'सोच रहा हूँ…', err: 'मैं जवाब नहीं दे पाया। फिर से कोशिश करें।', language: 'भाषा',
+      r: { hello: 'नमस्ते! मैं Spark हूँ। अभी मैं डेमो मोड में हूँ, लेकिन आप चैट कैसी लगती है यह आज़मा सकते हैं। आप क्या करना चाहेंगे?',
+        idea: 'ये रहे तीन आइडिया:\n\n1. छोटी उपलब्धियों की डायरी जो हफ़्ते की आपकी प्रगति दिखाए।\n2. आपके पसंदीदा विषयों पर एक तेज़ क्विज़ गेम।\n3. आपके मोहल्ले का नक्शा, आपकी पसंदीदा जगहों के साथ।\n\nक्या हम इनमें से किसी को आगे बढ़ाएँ?',
+        explain: 'ज़रूर। विषय बताइए, मैं छोटे उदाहरणों के साथ कदम-दर-कदम समझाऊँगा। असली AI से जुड़ने के बाद मैं किसी भी चीज़ पर जवाब दे पाऊँगा।',
+        write: 'बिल्कुल। बताइए संदेश किसके लिए है, आप क्या चाहते हैं और लहजा कैसा हो (औपचारिक, दोस्ताना, छोटा), मैं ड्राफ़्ट बना दूँगा।',
+        fact: 'एक तथ्य: शहद लगभग कभी खराब नहीं होता। प्राचीन मिस्र की कब्रों में खाने लायक शहद मिला है।',
+        other: 'मैं सुन रहा हूँ। यह एक उदाहरण जवाब है क्योंकि मैं अभी किसी AI से जुड़ा नहीं हूँ। जुड़ने के बाद असली जवाब यहाँ दिखेगा।' } },
+    ar: { name: 'العربية', dir: 'rtl',
+      placeholder: 'اكتب رسالة إلى Spark', title: 'كيف يمكنني مساعدتك اليوم؟', sub: 'اكتب ما تحتاجه أو ابدأ باقتراح.',
+      sug: ['أعطني فكرة مشروع', 'اشرح لي شيئًا ببساطة', 'ساعدني في كتابة رسالة', 'أخبرني بمعلومة طريفة'],
+      note: 'وضع تجريبي: الردود أمثلة فقط ولا تستخدم الذكاء الاصطناعي بعد.', menu: 'فتح السجل', newChat: 'محادثة جديدة', send: 'إرسال', del: 'حذف المحادثة',
+      conv: 'المحادثات', empty: 'لا توجد محادثات بعد.', thinking: 'جارٍ التفكير…', err: 'لم أستطع الرد. حاول مرة أخرى.', language: 'اللغة',
+      r: { hello: 'مرحبًا! أنا Spark. أنا الآن في الوضع التجريبي، لكن يمكنك تجربة شكل المحادثة. ماذا تريد أن تفعل؟',
+        idea: 'إليك ثلاث أفكار:\n\n1. مفكرة للإنجازات الصغيرة تعرض تقدمك خلال الأسبوع.\n2. لعبة أسئلة سريعة عن مواضيعك المفضلة.\n3. خريطة لحيّك مع أماكنك المفضلة.\n\nهل تريد أن نطوّر إحداها؟',
+        explain: 'بكل سرور. أخبرني بالموضوع وسأشرحه خطوة بخطوة مع أمثلة قصيرة. عندما أتصل بالذكاء الاصطناعي الحقيقي سأتمكن من الإجابة عن أي شيء.',
+        write: 'بالتأكيد. أخبرني لمن الرسالة، وماذا تريد أن تحقق، وما النبرة (رسمية، ودية، قصيرة)، وسأكتب لك مسودة.',
+        fact: 'معلومة: العسل لا يفسد تقريبًا. وُجد عسل صالح للأكل في مقابر مصر القديمة.',
+        other: 'أنا أسمعك. هذا رد تجريبي لأنني لم أتصل بالذكاء الاصطناعي بعد. عندما أتصل ستظهر الإجابة الحقيقية هنا.' } }
+  };
+  var ORDER = ['en', 'es', 'fr', 'pt', 'de', 'zh', 'hi', 'ar'];
+  var EN_NAMES = { en: 'English', es: 'Spanish', fr: 'French', pt: 'Portuguese', de: 'German', zh: 'Chinese', hi: 'Hindi', ar: 'Arabic' };
+  var NOTE_LIVE = {
+    en: 'Powered by Claude. Replies use your Claude usage.',
+    es: 'Con tecnología de Claude. Las respuestas usan tu cuota de Claude.',
+    fr: 'Propulsé par Claude. Les réponses utilisent ton quota Claude.',
+    pt: 'Com tecnologia Claude. As respostas usam seu uso do Claude.',
+    de: 'Mit Claude. Antworten nutzen dein Claude-Kontingent.',
+    zh: '由 Claude 提供支持。回复会使用你的 Claude 额度。',
+    hi: 'Claude द्वारा संचालित। जवाब आपके Claude उपयोग से गिने जाते हैं।',
+    ar: 'مدعوم بواسطة Claude. تستخدم الردود حصتك في Claude.'
+  };
+  var STOP_LBL = { en: 'Stop', es: 'Detener', fr: 'Arrêter', pt: 'Parar', de: 'Stoppen', zh: '停止', hi: 'रोकें', ar: 'إيقاف' };
+  var ARROW_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+  var STOP_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+  var sampleFn = null; // se llena cuando Claude está disponible; si no, se usan respuestas de ejemplo
+  var ctl = null;
+
+  var KEY = 'spark-chats-v1';
+  var LKEY = 'spark-lang-v1';
+  var state = { chats: [], current: null };
+  try { var saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved && saved.chats) state = saved; } catch (e) {}
+  var lang = 'en';
+  try { var sl = localStorage.getItem(LKEY); if (sl && LANGS[sl]) lang = sl; } catch (e) {}
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+  function T() { return LANGS[lang]; }
+
+  var feed = document.getElementById('feed');
+  var input = document.getElementById('input');
+  var send = document.getElementById('send');
+  var form = document.getElementById('form');
+  var drawer = document.getElementById('drawer');
+  var scrim = document.getElementById('scrim');
+  var list = document.getElementById('list');
+  var sel = document.getElementById('lang');
+  var busy = false;
+
+  ORDER.forEach(function (k) { var o = document.createElement('option'); o.value = k; o.textContent = LANGS[k].name; sel.appendChild(o); });
+
+  /* ---- Conexión con la IA ----
+     Si la capacidad "sample" está disponible, las respuestas vienen de Claude (en streaming).
+     Si no, o si el usuario no da permiso, se usan las respuestas de ejemplo. */
+  var GREET = /(^|\s)(hello|hi|hey|hola|buenas|bonjour|salut|olá|ola|oi|hallo)(\s|$|[!.,?])|你好|नमस्ते|مرحبا|السلام/i;
+  function demoReply(messages, language) {
+    var last = messages[messages.length - 1];
+    var r = LANGS[language].r;
+    var out = r.other;
+    if (last.intent && r[last.intent]) out = r[last.intent];
+    else if (GREET.test(last.text)) out = r.hello;
+    return new Promise(function (resolve) { setTimeout(function () { resolve(out); }, 900 + Math.random() * 700); });
+  }
+  function rules(language) {
+    return 'You are Spark, a friendly and concise AI assistant inside a mobile chat app. Always reply in ' + EN_NAMES[language] +
+      '. Keep answers short and clear. Use plain text only: no markdown headings, tables or bold markers; short lists with numbers are fine. The conversation follows.';
+  }
+  var BLOCKED = { not_granted: 1, sampling_disabled: 1, not_declared: 1, capability_disabled: 1, capability_removed: 1 };
+  function getReply(messages, language, onText, signal) {
+    if (!sampleFn) return demoReply(messages, language);
+    var turns = [{ role: 'user', content: rules(language) }];
+    messages.slice(-20).forEach(function (m) {
+      turns.push({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text });
+    });
+    return sampleFn(turns, { cache: false, modelTier: 'quick', signal: signal, onText: onText }).then(
+      function (r) { return r.text; },
+      function (e) {
+        if (e && BLOCKED[e.code]) { sampleFn = null; applyStatic(); updateSend(); return demoReply(messages, language); }
+        throw e;
+      });
+  }
+
+  function current() {
+    for (var i = 0; i < state.chats.length; i++) if (state.chats[i].id === state.current) return state.chats[i];
+    return null;
+  }
+  function newChat() {
+    var c = current();
+    if (c && c.messages.length === 0) { closeDrawer(); render(); return; }
+    var chat = { id: 'c' + Date.now(), title: T().newChat, messages: [] };
+    state.chats.unshift(chat);
+    state.current = chat.id;
+    save(); closeDrawer(); render();
+  }
+
+  function el(tag, cls, html) { var n = document.createElement(tag); if (cls) n.className = cls; if (html !== undefined) n.innerHTML = html; return n; }
+  function esc(s) { return s.replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); }
+
+  function addBubble(m) {
+    if (m.role === 'user') { feed.appendChild(el('div', 'msg user', esc(m.text))); return; }
+    var row = el('div', 'bot-row');
+    row.appendChild(el('span', 'avatar', STAR));
+    row.appendChild(el('div', 'msg bot', esc(m.text)));
+    feed.appendChild(row);
+  }
+
+  /* Textos fijos de la interfaz según el idioma */
+  function applyStatic() {
+    var t = T();
+    document.documentElement.lang = lang;
+    document.documentElement.dir = t.dir;
+    sel.value = lang;
+    sel.setAttribute('aria-label', t.language);
+    input.placeholder = t.placeholder;
+    input.setAttribute('aria-label', t.placeholder);
+    document.getElementById('note').textContent = sampleFn ? NOTE_LIVE[lang] : t.note;
+    document.getElementById('menu').setAttribute('aria-label', t.menu);
+    document.getElementById('newTop').setAttribute('aria-label', t.newChat);
+    document.getElementById('newSideLabel').textContent = t.newChat;
+    document.getElementById('convTitle').textContent = t.conv;
+    updateSend();
+    drawer.setAttribute('aria-label', t.conv);
+  }
+
+  function render() {
+    feed.innerHTML = '';
+    var t = T();
+    var c = current();
+    if (!c || c.messages.length === 0) {
+      var hello = el('div', 'hello');
+      hello.innerHTML = STAR + '<h1>' + esc(t.title) + '</h1><p>' + esc(t.sub) + '</p>';
+      var chips = el('div', 'chips');
+      t.sug.forEach(function (s, i) {
+        var b = el('button', 'chip'); b.type = 'button'; b.textContent = s;
+        b.addEventListener('click', function () { submit(s, INTENTS[i]); });
+        chips.appendChild(b);
+      });
+      hello.appendChild(chips);
+      feed.appendChild(hello);
+    } else {
+      c.messages.forEach(addBubble);
+    }
+    renderList();
+    scrollEnd();
+  }
+  function scrollEnd() { feed.scrollTop = feed.scrollHeight; }
+
+  function renderList() {
+    list.innerHTML = '';
+    var t = T();
+    var chats = state.chats.filter(function (c) { return c.messages.length > 0; });
+    if (!chats.length) { list.appendChild(el('div', 'empty', esc(t.empty))); return; }
+    chats.forEach(function (c) {
+      var row = el('div', 'item' + (c.id === state.current ? ' active' : ''));
+      var tb = el('button', 't'); tb.type = 'button'; tb.textContent = c.title;
+      tb.addEventListener('click', function () { state.current = c.id; save(); closeDrawer(); render(); });
+      var d = el('button', 'del', '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>');
+      d.type = 'button'; d.setAttribute('aria-label', t.del);
+      d.addEventListener('click', function () {
+        state.chats = state.chats.filter(function (x) { return x.id !== c.id; });
+        if (state.current === c.id) state.current = state.chats.length ? state.chats[0].id : null;
+        save(); render();
+      });
+      row.appendChild(tb); row.appendChild(d); list.appendChild(row);
+    });
+  }
+
+  function submit(text, intent) {
+    text = (text || '').trim();
+    if (!text || busy) return;
+    var c = current();
+    if (!c) { c = { id: 'c' + Date.now(), title: T().newChat, messages: [] }; state.chats.unshift(c); state.current = c.id; }
+    if (c.messages.length === 0) c.title = text.length > 40 ? text.slice(0, 40) + '…' : text;
+    var um = { role: 'user', text: text };
+    if (intent) um.intent = intent;
+    c.messages.push(um);
+    save(); input.value = ''; autosize(); updateSend();
+    render();
+    busy = true; updateSend();
+    var row = el('div', 'bot-row thinking');
+    row.appendChild(el('span', 'avatar', STAR));
+    var bubble = el('div', 'msg bot', esc(T().thinking));
+    row.appendChild(bubble);
+    feed.appendChild(row); scrollEnd();
+    ctl = new AbortController();
+    var started = false;
+    function onText(u) {
+      if (!started) { started = true; row.classList.remove('thinking'); }
+      bubble.textContent = u.text; scrollEnd();
+    }
+    function finish() { ctl = null; busy = false; save(); render(); updateSend(); }
+    getReply(c.messages, lang, onText, ctl.signal).then(function (reply) {
+      c.messages.push({ role: 'bot', text: reply });
+      finish();
+    }, function (e) {
+      var partial = e && e.text;
+      if (partial) c.messages.push({ role: 'bot', text: partial });
+      else if (!e || e.code !== 'cancelled') c.messages.push({ role: 'bot', text: T().err });
+      finish();
+    });
+  }
+
+  function autosize() { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 140) + 'px'; }
+  function updateSend() {
+    var stoppable = busy && !!sampleFn;
+    send.disabled = busy ? !stoppable : !input.value.trim();
+    send.innerHTML = stoppable ? STOP_ICON : ARROW_ICON;
+    send.setAttribute('aria-label', stoppable ? STOP_LBL[lang] : T().send);
+  }
+  function openDrawer() { drawer.classList.add('open'); drawer.setAttribute('aria-hidden', 'false'); scrim.hidden = false; }
+  function closeDrawer() { drawer.classList.remove('open'); drawer.setAttribute('aria-hidden', 'true'); scrim.hidden = true; }
+
+  sel.addEventListener('change', function () {
+    lang = sel.value;
+    try { localStorage.setItem(LKEY, lang); } catch (e) {}
+    applyStatic(); render();
+  });
+  form.addEventListener('submit', function (e) { e.preventDefault(); if (busy) { if (ctl) ctl.abort(); return; } submit(input.value); });
+  input.addEventListener('input', function () { autosize(); updateSend(); });
+  input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(input.value); } });
+  document.getElementById('menu').addEventListener('click', openDrawer);
+  scrim.addEventListener('click', closeDrawer);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDrawer(); });
+  document.getElementById('newTop').addEventListener('click', newChat);
+  document.getElementById('newSide').addEventListener('click', newChat);
+
+  applyStatic();
+  render();
+  try {
+    if (window.claude && window.claude.use) {
+      window.claude.use('sample').then(function (fn) {
+        if (typeof fn === 'function') { sampleFn = fn; applyStatic(); }
+      }, function () {});
+    }
+  } catch (e) {}
+})();
+</script>
+
+<script>
+if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
+</script>
+</body>
+</html>
